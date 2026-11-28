@@ -70,10 +70,12 @@ export function drawTop() {
   el('defeated').style.display = isDefeated() && !game.winner ? 'block' : 'none';
 }
 
-// the costs, and the reason each option is unavailable (shown when it is greyed out)
+// the costs, and the reason each option is unavailable (shown when it is greyed out).
+// The Hero option takes the buying player's colour; the other structures stay neutral.
 export function buyOptions() {
   const mine = myIndex();
-  const player = state.game.players[mine >= 0 ? mine : state.game.current];
+  const buyer = mine >= 0 ? mine : state.game.current;
+  const player = state.game.players[buyer];
   const turnReason = () => {
     if (!isMyTurn()) return 'Your turn only';
     if (!boardStepDone()) return 'Finish your board step first';
@@ -84,12 +86,12 @@ export function buyOptions() {
   const apocalypse = state.game.apocalypse ? 'Apocalypse: no new barriers or objects' : '';
   const objectsFull = objectCount(mine) >= RULES.maxObjects ? `Object limit (${RULES.maxObjects}) reached` : '';
   const heroesFull = heroCount(mine) >= RULES.maxHeroes ? `Hero limit (${RULES.maxHeroes}) reached` : '';
-  const option = (key, cls, icon, label, cost, reason) => ({ key, cls, icon, label, cost, reason });
+  const option = (key, cls, icon, label, cost, reason, colour) => ({ key, cls, icon, label, cost, reason, colour });
   return {
     structures: [
       option('barrier', 'b-stone', '🛑', 'Barrier', '5V', reasonFor(RULES.actionCost, apocalypse)),
       option('obj', 'b-neutral', '🔮', 'Object', '5V', reasonFor(RULES.actionCost, apocalypse || objectsFull)),
-      option('hero', 'b-hero', '👤', 'Hero', '30V', reasonFor(RULES.heroCost, heroesFull)),
+      option('hero', 'b-hero', '👤', 'Hero', '30V', reasonFor(RULES.heroCost, heroesFull), state.playerColors[buyer]),
     ],
     skills: [
       option('skill:str', 'b-str', '✊', 'STR', '5V', reasonFor(RULES.actionCost)),
@@ -117,7 +119,8 @@ export function drawBuySide() {
     || (item.key.startsWith('skill:') && state.ui.mode === 'buyskill' && state.ui.devSkill === item.key.slice(6));
   const option = item => {
     const label = item.reason ? `${item.label}, ${item.cost}, unavailable: ${item.reason}` : `${item.label}, ${item.cost}`;
-    return `<button class="bopt ${item.cls} ${isActive(item) ? 'on' : ''} ${item.reason ? 'is-off' : ''}"
+    const colourStyle = item.colour ? ` style="--cc:${item.colour}"` : '';
+    return `<button class="bopt ${item.cls} ${isActive(item) ? 'on' : ''} ${item.reason ? 'is-off' : ''}"${colourStyle}
       data-buy="${escapeHtml(item.key)}" data-reason="${escapeHtml(item.reason || '')}" aria-disabled="${!!item.reason}"
       aria-pressed="${isActive(item)}" title="${escapeHtml(item.reason || `${item.label} · ${item.cost}`)}" aria-label="${escapeHtml(label)}">
       <span class="bo-icon" aria-hidden="true">${item.icon}</span><span class="bo-label">${escapeHtml(item.label)}</span><span class="bo-cost">${markV(item.cost)}</span>
