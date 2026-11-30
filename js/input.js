@@ -1,7 +1,7 @@
-/* Input on the board and the Buy panel: taps, drags, pan, pinch, hover and wheel choices.
+/* Input on the board and the Buy panel: taps, drags, pan, pinch, hover, long press and wheel choices.
    Each gesture works out what the player meant, then calls the module that does it. */
 
-import { NUKE_RADIUS } from './config.js';
+import { NUKE_RADIUS, TIMING } from './config.js';
 import { state, setMessage } from './state.js';
 import { indexFromPage, escapeHtml } from './escape.js';
 import {
@@ -23,6 +23,48 @@ import { render } from './render.js';
 import { pickBuy, explainBuyOption } from './buy.js';
 import { cancelMode } from './actions.js';
 import { onTouchDown, onTouchMove, onTouchUp, suppressClicksBriefly } from './zoom.js';
+import { heroTooltip, objectTooltip, statsCardHtml } from './tooltips.js';
+
+// how long a press must be held to open the stats card, in milliseconds
+export const LONG_PRESS_MS = 500;
+
+// the pending long-press timer, if a press is being held on a unit
+let longPress = null;
+
+// the stats card currently on screen, if any
+let statsCard = null;
+
+// opens the stats card for a unit under a long press, and suppresses the tap that would follow
+function openStatsCard(info) {
+  closeStatsCard();
+  const host = document.createElement('div');
+  host.className = 'stats-card-host';
+  host.innerHTML = statsCardHtml(info);
+  document.body.appendChild(host);
+  statsCard = host;
+  state.pointer.suppressClick = true;
+}
+
+// closes the stats card, if one is open
+export function closeStatsCard() {
+  if (statsCard) statsCard.remove();
+  statsCard = null;
+}
+
+// the stats of the unit a press landed on: a hero or an object, keyed the same way as the tooltips
+function unitInfoFromTarget(target) {
+  const heroNode = target.closest('[data-hero]');
+  if (heroNode) {
+    const index = indexFromPage(heroNode.dataset.hero, state.game.heroes);
+    return index === null ? null : heroTooltip(state.game.heroes[index]);
+  }
+  const objectNode = target.closest('[data-obj]');
+  if (objectNode) {
+    const index = indexFromPage(objectNode.dataset.obj, state.game.objects);
+    return index === null ? null : objectTooltip(state.game.objects[index]);
+  }
+  return null;
+}
 
 // the hero under a pointer press, with its index in the game's hero list, or null
 function heroFromTarget(target) {
@@ -32,11 +74,29 @@ function heroFromTarget(target) {
   return index === null ? null : { index, hero: state.game.heroes[index] };
 }
 
-// a press on a hero that can act starts a drag; anywhere else starts a pan of the board
+// a press on a hero that can act starts a drag; anywhere else starts a pan of the board.
+// A press held on a unit for LONG_PRESS_MS opens its stats card instead.
 export function onBoardPointerDown(event) {
   if (!state.game || state.game.winner || event.button !== 0) return;
   if (state.pointer.touches.size > 1) return;
   if (event.target.closest('[data-nuke]')) return;
+  closeStatsCard();
+
+  const info = unitInfoFromTarget(event.target);
+  if (info) {
+    const startX = event.clientX;
+    const startY = event.clientY;
+    clearTimeout(longPress?.timer);
+    longPress = {
+      startX, startY,
+      timer: setTimeout(() => {
+        longPress = null;
+        openStatsCard(info);
+        render();
+      }, LONG_PRESS_MS),
+    };
+  }
+
   const found = heroFromTarget(event.target);
   const canDrag = found && !state.ui.mode && boardStepDone()
     && (canAct(found.hero, 'move') || canAct(found.hero, 'attack') || canHitNuke(found.hero));
@@ -74,8 +134,13 @@ function updateDragLabel(event) {
   }
 }
 
-// moves the board while panning, or the drag arrow while a hero is dragged
+// moves the board while panning, or the drag arrow while a hero is dragged.
+// Moving more than a few pixels cancels a pending long press.
 export function onBoardPointerMove(event) {
+  if (longPress && Math.hypot(event.clientX - longPress.startX, event.clientY - longPress.startY) > 6) {
+    clearTimeout(longPress.timer);
+    longPress = null;
+  }
   if (onTouchMove(event)) return;
   if (state.pointer.card) return onCardPointerMove(event);
   const pan = state.pointer.pan;
@@ -127,8 +192,12 @@ function handleDrop(index, point) {
   return moveTo(index, cube);
 }
 
-// ends a pan, a pinch, a card drag or a hero drag when the pointer lifts
+// ends a pan, a pinch, a card drag, a long press or a hero drag when the pointer lifts
 export function onBoardPointerUp(event) {
+  if (longPress) {
+    clearTimeout(longPress.timer);
+    longPress = null;
+  }
   if (onTouchUp(event)) return;
   if (state.pointer.card) return onCardPointerUp(event);
   const pan = state.pointer.pan;
@@ -149,8 +218,13 @@ export function onBoardPointerUp(event) {
   }
 }
 
-// a click on the board: a wheel choice first, then the current mode, then the tile or unit tapped
+// a click on the board: a wheel choice first, then the current mode, then the tile or unit tapped.
+// A tap while the stats card is open only closes it.
 export function onBoardClick(event) {
+  if (statsCard) {
+    closeStatsCard();
+    return;
+  }
   if (state.pointer.suppressClick || !state.game || state.game.winner) return;
   const node = event.target.closest('[data-k]');
   if (!node) {
@@ -288,7 +362,7 @@ export function onBoardHover(event) {
   const node = event.target.closest('[data-tip]');
   const info = node && state.tooltips[node.dataset.tip];
   const tip = el('tip');
-  if (!info || state.pointer.drag) {
+  if (!info || state.pointer.drag || statsCard) {
     tip.style.display = 'none';
     return;
   }
@@ -309,8 +383,9 @@ export function onBoardLeave() {
   }
 }
 
-// Escape: closes an open menu, or cancels the current mode
+// Escape: closes an open menu or the stats card, or cancels the current mode
 export function onEscape() {
+  if (statsCard) return closeStatsCard();
   if (state.ui.wheel) dismissMenus();
   if (state.game) return cancelMode();
   return render();
