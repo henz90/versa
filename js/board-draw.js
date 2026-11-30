@@ -102,12 +102,15 @@ export function hintSets() {
 // the symbol for each skill, drawn on a tile
 const TILE_SYMBOL = { str: '✊', def: '🛡️', rng: '🏹', int: '🧠', bar: '🛑' };
 
-// the bevel for a tile: a lighter upper-left edge and a darker lower-right edge, at low opacity
+// the bevel for a tile: the upper-left edges are lit, the lower-right edges are shaded.
+// Corner points come from hexPoints in order, starting at the lower-right corner and going clockwise
+// on screen: 0 lower-right, 1 bottom, 2 lower-left, 3 upper-left, 4 top, 5 upper-right.
 function bevelSvg(cube) {
-  const upperLeft = [0, 1, 2].map(i => hexPoints(cube).split(' ')[i + 3]).join(' ');
-  const lightEdge = `<polyline points="${hexPoints(cube).split(' ').slice(3, 6).join(' ')}" fill="none" stroke="#ffffff" stroke-opacity="${BEVEL_OPACITY}" stroke-width="1.5" stroke-linejoin="round"/>`;
-  const darkEdge = `<polyline points="${hexPoints(cube).split(' ').slice(0, 3).join(' ')}" fill="none" stroke="#000000" stroke-opacity="${BEVEL_OPACITY}" stroke-width="1.5" stroke-linejoin="round"/>`;
-  return lightEdge + darkEdge + (upperLeft ? '' : '');
+  const corners = hexPoints(cube).split(' ');
+  const lit = corners.slice(3, 6).join(' ');
+  const shaded = corners.slice(0, 3).join(' ');
+  return `<polyline points="${lit}" fill="none" stroke="#ffffff" stroke-opacity="${BEVEL_OPACITY}" stroke-width="1.5" stroke-linejoin="round"/>`
+    + `<polyline points="${shaded}" fill="none" stroke="#000000" stroke-opacity="${BEVEL_OPACITY}" stroke-width="1.5" stroke-linejoin="round"/>`;
 }
 
 // the SVG for one tile: fill, terrain pattern, bevel, shadow, barrier glow and symbol
