@@ -61,3 +61,9 @@ polygon.tex[fill^="url(#pat-gz)"] { opacity: .9; }
 .bo-cost,
 .roll-label,
 .lineup-hero small { font-size: var(--type-label); }
+
+/* stats card: fixed at the bottom of the board on a long press, for phones */
+.stats-card-host { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; pointer-events: none; }
+.stats-card { margin: 0 auto; max-width: 420px; padding: .8em 1em; background: #17171f; border: 2px solid var(--pc, #ffe066); border-radius: .6em 0.6em 0 0; box-shadow: 0 -6px 18px rgba(0,0,0,.5); pointer-events: auto; }
+.stats-card-body { font-size: 1em; }
+.stats-card-hint { margin-top: .4em; font-size: .75em; color: #a8a8bb; text-align: center; }
