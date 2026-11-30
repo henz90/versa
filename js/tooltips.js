@@ -1,4 +1,5 @@
-/* Tooltips shown when a player hovers a hero, an object, the Nuke or a tile. */
+/* Tooltips shown when a player hovers a hero, an object, the Nuke or a tile, and the stats card
+   shown on a long press on a phone. */
 
 import { SKILL_ICON, SKILL_NAME, UNOWNED_STROKE } from './config.js';
 import { state } from './state.js';
@@ -90,4 +91,12 @@ export function tileTooltip(tile) {
     color: tile.owner >= 0 ? state.playerColors[tile.owner] : UNOWNED_STROKE,
     html: `<div class="th">${title}</div><div class="tsub">Owner: ${escapeHtml(ownerName)}</div><div class="tsub">${status}</div>${barrierLine}`,
   };
+}
+
+// the stats card: the same content as the hover tooltip, shown fixed at the bottom of the board on a long press
+export function statsCardHtml(info) {
+  return `<div class="stats-card" style="--pc:${info.color}" role="dialog" aria-label="Unit stats">
+    <div class="stats-card-body">${info.html}</div>
+    <div class="stats-card-hint">Tap anywhere to close</div>
+  </div>`;
 }
